@@ -1,0 +1,15 @@
+name: sync-upstream
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fast-forward fork from upstream (fails on conflict, never forces)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh repo sync hawkesn/trash-pcd --branch main
