@@ -80,8 +80,7 @@ def entity_literals(stmt):
     carries free text after the name (patterns, descriptions); only the name and any `name = '...'` source count."""
     lits = literals(stmt)
     if target_table(stmt) in ("regular_expressions", "custom_formats", "quality_profiles") and lits:
-        sources = [m.replace("''", "'") for m in re.findall(r"\bname\s*=\s*'((?:[^']|'')*)'", stmt)]
-        return [lits[0]] + sources
+        return [lits[0]] + sorted(_keyed(stmt, "name"))
     return lits
 
 

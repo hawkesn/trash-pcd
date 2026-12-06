@@ -73,6 +73,13 @@ class T(unittest.TestCase):
         (d / "ops").mkdir()
         self.assertEqual(g.main(["--tweaks", str(d / "tweaks"), "--ops", str(d / "ops")]), 1)
 
+    def test_profile_setting_tweak_touches_ops_on_that_profile_row(self):
+        tweak = "UPDATE quality_profiles SET minimum_custom_format_score = 0 WHERE name IN ('1080p Efficient', '2160p Efficient');\n"
+        touch = "update \"quality_profiles\" set \"minimum_custom_format_score\" = 1 where \"name\" = '2160p Efficient';\n"
+        other = "update \"quality_profiles\" set \"minimum_custom_format_score\" = 1 where \"name\" = '720p Quality';\n"
+        r = g.check([tweak], {"82.touch.sql": touch, "83.other.sql": other})
+        self.assertEqual(list(r), ["82.touch.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
