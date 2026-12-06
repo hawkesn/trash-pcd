@@ -11,7 +11,8 @@ runs it before `gh repo sync`; exit 1 fails the job (GitHub emails the failure) 
 Entities are the string literals of the tweak files (profile names, CF names). An op statement touches
 one when it carries that literal. A statement on quality_profile_custom_formats that is pinned to named
 CFs counts only when one of those CFs is an entity and its profile is one the tweaks name, so adding an
-unrelated CF to a profile we tweak, or re-scoring a CF we tweak on a profile we do not, does not fail the job. Literals that are schema words, quality names, or long text (regexes, descriptions)
+unrelated CF to a profile we tweak, or re-scoring a CF we tweak on a profile we do not, does not fail the job. An op statement on radarr_/sonarr_quality_definitions that names a definition set a
+tweak edits (the size ceilings) also counts. Literals that are schema words, quality names, or long text (regexes, descriptions)
 are not entities. After reviewing a failure, sync by hand (`gh repo sync`); the ops are then no longer
 newer than the fork's head and the next run is green.
 """
@@ -150,11 +151,27 @@ def tweak_profiles(tweak_texts):
     return found
 
 
-def touching(op_sql, ents, profiles=None):
+def definition_sets(tweak_texts):
+    """{(table, set name)} for the quality-definition sets the tweaks edit (e.g. radarr_quality_definitions, 'Radarr')."""
+    found = set()
+    for text in tweak_texts:
+        for stmt in split_statements(text):
+            table = target_table(stmt)
+            if table and table.endswith("_quality_definitions"):
+                found |= {(table, n) for n in _keyed(stmt, "name")}
+    return found
+
+
+def touching(op_sql, ents, profiles=None, definitions=frozenset()):
     """Entities an op text touches, as a sorted list of (entity, statement excerpt). `profiles` are the
     profiles the tweaks name (None = unknown: every profile counts)."""
     hits = {}
     for stmt in split_statements(op_sql):
+        table = target_table(stmt)
+        if table and table.endswith("_quality_definitions"):
+            for name in sorted(_keyed(stmt, "name")):
+                if (table, name) in definitions:
+                    hits.setdefault(f"{name} ({table})", " ".join(stmt.split())[:160])
         lits = {x for x in literals(stmt) if x in ents}
         if not lits:
             continue
@@ -175,9 +192,10 @@ def check(tweak_texts, op_texts):
     """{op file name: [(entity, excerpt), ...]} for every op that touches an entity."""
     ents = entities(tweak_texts)
     profiles = tweak_profiles(tweak_texts)
+    definitions = definition_sets(tweak_texts)
     report = {}
     for name, text in op_texts.items():
-        hit = touching(text, ents, profiles)
+        hit = touching(text, ents, profiles, definitions)
         if hit:
             report[name] = hit
     return report

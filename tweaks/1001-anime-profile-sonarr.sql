@@ -29,7 +29,7 @@ INSERT INTO quality_group_members (quality_profile_name, quality_group_name, qua
 
 INSERT INTO quality_profile_qualities (quality_profile_name, quality_name, quality_group_name, position, enabled, upgrade_until)
 SELECT '[Anime] 1080p Sonarr', quality_name, quality_group_name, position, enabled, 0 FROM quality_profile_qualities
-WHERE quality_profile_name = '[Anime] Remux-1080p' AND NOT (quality_group_name = 'Remux 1080p');
+WHERE quality_profile_name = '[Anime] Remux-1080p' AND (quality_group_name IS NULL OR quality_group_name <> 'Remux 1080p');
 INSERT INTO quality_profile_qualities (quality_profile_name, quality_name, quality_group_name, position, enabled, upgrade_until) VALUES ('[Anime] 1080p Sonarr', 'Remux-1080p', NULL, 0, 0, 0);
 UPDATE quality_profile_qualities SET upgrade_until = 1 WHERE quality_profile_name = '[Anime] 1080p Sonarr' AND quality_group_name = 'WEB 1080p';
 

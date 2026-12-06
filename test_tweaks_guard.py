@@ -45,6 +45,17 @@ class T(unittest.TestCase):
         sql = "-- 'Dolby Vision' in a comment;\nINSERT INTO tags (name) VALUES ('a;b');\n"
         self.assertEqual(g.split_statements(sql), ["INSERT INTO tags (name) VALUES ('a;b')"])
 
+    def test_quality_definition_ops_touch_the_size_tweak(self):
+        tweak = ("UPDATE radarr_quality_definitions SET min_size = 0, max_size = 90, preferred_size = 65 "
+                 "WHERE name = 'Radarr' AND quality_name = 'WEBDL-1080p';\n")
+        # modelled on upstream op 21 (rename of the quality-definition sets)
+        op21 = ("delete from \"radarr_quality_definitions\" where \"name\" = 'Radarr' and \"quality_name\" = 'BR-DISK' "
+                "and \"min_size\" = 0 and \"max_size\" = 0 and \"preferred_size\" = 1990;\n")
+        other = "delete from \"radarr_quality_definitions\" where \"name\" = 'Movie' and \"quality_name\" = 'BR-DISK';\n"
+        sonarr = "delete from \"sonarr_quality_definitions\" where \"name\" = 'Radarr';\n"
+        r = g.check([tweak], {"21.rename.sql": op21, "22.other.sql": other, "23.sonarr.sql": sonarr})
+        self.assertEqual(list(r), ["21.rename.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
