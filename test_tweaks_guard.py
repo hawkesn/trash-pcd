@@ -111,6 +111,14 @@ class T(unittest.TestCase):
         op = "update \"quality_profiles\" set \"minimum_custom_format_score\" = 1 where \"name\" = '2160p Efficient';\n"
         self.assertEqual(list(g.check([tweak], {"82.x.sql": op})), ["82.x.sql"])
 
+    def test_anime_surround_bonus_cfs_are_touched(self):
+        tweak = ("INSERT INTO quality_profile_custom_formats (quality_profile_name, custom_format_name, arr_type, score) "
+                 "VALUES ('[Anime] 1080p Radarr', '5.1 Surround', 'radarr', 20000);\n")
+        self.assertEqual(g.entities([tweak]), {"[Anime] 1080p Radarr", "5.1 Surround"})
+        touch = "UPDATE custom_format_conditions SET negate = 0 WHERE custom_format_name = '5.1 Surround' AND name = 'x';\n"
+        other = "UPDATE custom_format_conditions SET negate = 0 WHERE custom_format_name = '2.0 Stereo' AND name = 'x';\n"
+        self.assertEqual(list(g.check([tweak], {"1.t.sql": touch, "2.o.sql": other})), ["1.t.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
