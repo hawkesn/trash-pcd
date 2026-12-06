@@ -97,6 +97,13 @@ class T(unittest.TestCase):
         other = "UPDATE custom_format_conditions SET negate = 0 WHERE custom_format_name = 'CRIT' AND name = 'x';\n"
         self.assertEqual(list(g.check([tweak], {"1.touch.sql": touch, "2.other.sql": other})), ["1.touch.sql"])
 
+    def test_size_ceiling_cfs_are_entities(self):
+        tweak = ("INSERT INTO custom_formats (name, description) VALUES ('Anime Oversize 1080p', 'Local tweak. long text');\n"
+                 "INSERT INTO condition_sizes (custom_format_name, condition_name, min_bytes, max_bytes) VALUES ('Anime Oversize 1080p', 'Oversize over 15 GiB', 16106127360, 1073741824000);\n")
+        self.assertIn("Anime Oversize 1080p", g.entities([tweak]))
+        touch = "UPDATE custom_format_conditions SET negate = 1 WHERE custom_format_name = 'Anime Oversize 1080p' AND name = 'x';\n"
+        self.assertEqual(list(g.check([tweak], {"7.touch.sql": touch})), ["7.touch.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
