@@ -89,6 +89,14 @@ class T(unittest.TestCase):
         op2 = "UPDATE quality_profile_custom_formats SET score = 1 WHERE quality_profile_name = 'B' AND custom_format_name = 'Dolby Vision (Without Fallback)';\n"
         self.assertEqual(list(g.check([tweak], {"9.y.sql": op2})), ["9.y.sql"])
 
+    def test_renamed_clash_cfs_are_touched(self):
+        tweak = ("UPDATE custom_formats SET name = '3D (TRaSH)' WHERE name = '3D';\n"
+                 "UPDATE custom_formats SET name = 'CRiT (TRaSH)' WHERE name = 'CRiT';\n")
+        self.assertEqual(g.entities([tweak]), {"3D", "3D (TRaSH)", "CRiT", "CRiT (TRaSH)"})
+        touch = "UPDATE custom_format_conditions SET negate = 0 WHERE custom_format_name = 'CRiT' AND name = 'CRiT Regex';\n"
+        other = "UPDATE custom_format_conditions SET negate = 0 WHERE custom_format_name = 'CRIT' AND name = 'x';\n"
+        self.assertEqual(list(g.check([tweak], {"1.touch.sql": touch, "2.other.sql": other})), ["1.touch.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
