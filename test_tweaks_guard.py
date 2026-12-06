@@ -1,0 +1,60 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import tweaks_guard as g
+
+TWEAK = (
+    "-- sets one score\n"
+    "UPDATE quality_profile_custom_formats SET score = 5 WHERE quality_profile_name = '1080p Efficient' "
+    "AND custom_format_name = 'Dolby Vision' AND arr_type = 'radarr';\n"
+    "DELETE FROM quality_profile_languages WHERE quality_profile_name = '1080p Efficient';\n"
+)
+# touching: re-scores the CF a tweak sets
+TOUCHING = ("UPDATE quality_profile_custom_formats SET score = 4000\n"
+            "  WHERE quality_profile_name = '1080p Efficient' AND custom_format_name = 'Dolby Vision';\n")
+# non-touching: adds an unrelated CF to the tweaked profile, and edits an unrelated CF
+NON_TOUCHING = (
+    "INSERT INTO quality_profile_custom_formats (quality_profile_name, custom_format_name, arr_type, score)\n"
+    "  VALUES ('1080p Efficient', 'WTV', 'all', -999999);\n"
+    "UPDATE regular_expressions SET pattern = 'x' WHERE name = 'WTV';\n"
+)
+
+
+class T(unittest.TestCase):
+    def test_touching_op_is_reported(self):
+        r = g.check([TWEAK], {"441.touch.sql": TOUCHING})
+        self.assertEqual([e for e, _ in r["441.touch.sql"]], ["Dolby Vision"])
+
+    def test_non_touching_op_passes_even_though_it_names_the_tweaked_profile(self):
+        self.assertEqual(g.check([TWEAK], {"442.other.sql": NON_TOUCHING}), {})
+
+    def test_tweaked_cf_on_a_profile_the_tweaks_do_not_name_passes(self):
+        op = "INSERT INTO quality_profile_custom_formats (quality_profile_name, custom_format_name, arr_type, score) SELECT 'SQP-5', 'Dolby Vision', 'radarr', -10000 WHERE 1;\n"
+        self.assertEqual(g.check([TWEAK], {"444.other-profile.sql": op}), {})
+
+    def test_profile_level_statement_on_tweaked_profile_is_reported(self):
+        op = "UPDATE quality_profiles SET minimum_custom_format_score = 1 WHERE name = '1080p Efficient';\n"
+        r = g.check([TWEAK], {"443.profile.sql": op})
+        self.assertEqual([e for e, _ in r["443.profile.sql"]], ["1080p Efficient"])
+
+    def test_schema_words_are_not_entities(self):
+        self.assertEqual(g.entities([TWEAK]), {"1080p Efficient", "Dolby Vision"})
+
+    def test_comments_and_quoted_semicolons(self):
+        sql = "-- 'Dolby Vision' in a comment;\nINSERT INTO tags (name) VALUES ('a;b');\n"
+        self.assertEqual(g.split_statements(sql), ["INSERT INTO tags (name) VALUES ('a;b')"])
+
+    def test_cli_exit_codes(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "tweaks").mkdir()
+        (d / "tweaks" / "1000-x.sql").write_text(TWEAK)
+        for name, text, code in (("touch", TOUCHING, 1), ("other", NON_TOUCHING, 0)):
+            ops = d / name
+            ops.mkdir()
+            (ops / "441.x.sql").write_text(text)
+            self.assertEqual(g.main(["--tweaks", str(d / "tweaks"), "--ops", str(ops)]), code)
+
+
+if __name__ == "__main__":
+    unittest.main()

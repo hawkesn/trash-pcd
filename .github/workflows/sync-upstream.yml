@@ -9,6 +9,17 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out the fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Guard - fail if upstream ops touch anything tweaks/ names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          parent=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .parent.full_name)
+          git fetch --no-tags "https://github.com/${parent}.git" main
+          python3 tweaks_guard.py --tweaks tweaks --base HEAD --head FETCH_HEAD
       - name: Fast-forward fork from upstream (fails on conflict, never forces)
         env:
           GH_TOKEN: ${{ github.token }}
