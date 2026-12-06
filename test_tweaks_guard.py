@@ -104,6 +104,13 @@ class T(unittest.TestCase):
         touch = "UPDATE custom_format_conditions SET negate = 1 WHERE custom_format_name = 'Anime Oversize 1080p' AND name = 'x';\n"
         self.assertEqual(list(g.check([tweak], {"7.touch.sql": touch})), ["7.touch.sql"])
 
+    def test_generic_block_rescore_touches_ops_on_both_profiles(self):
+        tweak = ("UPDATE quality_profile_custom_formats SET score = -10000000 WHERE quality_profile_name IN "
+                 "('1080p Efficient', '2160p Efficient') AND score <= -999999;\n")
+        self.assertEqual(g.entities([tweak]), {"1080p Efficient", "2160p Efficient"})
+        op = "update \"quality_profiles\" set \"minimum_custom_format_score\" = 1 where \"name\" = '2160p Efficient';\n"
+        self.assertEqual(list(g.check([tweak], {"82.x.sql": op})), ["82.x.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
