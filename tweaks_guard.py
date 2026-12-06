@@ -116,7 +116,7 @@ def _keyed(stmt, column):
     names = set()
     for m in re.finditer(r"\"?%s\"?\s*=\s*'((?:[^']|\'\')*)'" % column, stmt, re.I):
         names.add(m.group(1).replace("''", "'"))
-    for m in re.finditer(r"\"?%s\"?\s+IN\s*\(([^)]*)\)" % column, stmt, re.I):
+    for m in re.finditer(r"\"?%s\"?\s+IN\s*\(((?:'(?:[^']|'')*'|[^')])*)\)" % column, stmt, re.I):
         names.update(literals(m.group(1)))
     ins = re.match(r"INSERT(?:\s+OR\s+\w+)?\s+INTO\s+\"?\w+\"?\s*\(([^)]*)\)\s*(VALUES|SELECT)\s*(.*)$", stmt, re.I | re.S)
     if ins:

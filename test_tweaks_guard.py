@@ -80,6 +80,15 @@ class T(unittest.TestCase):
         r = g.check([tweak], {"82.touch.sql": touch, "83.other.sql": other})
         self.assertEqual(list(r), ["82.touch.sql"])
 
+    def test_in_list_with_parenthesis_inside_a_quoted_name(self):
+        tweak = ("UPDATE quality_profile_custom_formats SET score = -5 WHERE quality_profile_name IN ('P (x)', 'B') "
+                 "AND custom_format_name IN ('Dolby Vision (Without Fallback)', 'Other');\n")
+        self.assertEqual(g.tweak_profiles([tweak]), {"P (x)", "B"})
+        op = "UPDATE quality_profile_custom_formats SET score = 1 WHERE quality_profile_name = 'B' AND custom_format_name = 'Other';\n"
+        self.assertEqual(list(g.check([tweak], {"9.x.sql": op})), ["9.x.sql"])
+        op2 = "UPDATE quality_profile_custom_formats SET score = 1 WHERE quality_profile_name = 'B' AND custom_format_name = 'Dolby Vision (Without Fallback)';\n"
+        self.assertEqual(list(g.check([tweak], {"9.y.sql": op2})), ["9.y.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
