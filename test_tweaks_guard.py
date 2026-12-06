@@ -56,6 +56,16 @@ class T(unittest.TestCase):
         r = g.check([tweak], {"21.rename.sql": op21, "22.other.sql": other, "23.sonarr.sql": sonarr})
         self.assertEqual(list(r), ["21.rename.sql"])
 
+    def test_uncensored_tweak_entity_is_touched(self):
+        tweak = ("INSERT INTO quality_profile_custom_formats (quality_profile_name, custom_format_name, arr_type, score) "
+                 "VALUES ('[Anime] 1080p Sonarr', 'Uncensored', 'sonarr', 2000);\n")
+        self.assertIn("Uncensored", g.entities([tweak]))
+        touch = ("UPDATE custom_format_conditions SET negate = 1 WHERE custom_format_name = 'Uncensored' "
+                 "AND name = 'Uncut';\n")
+        other = "UPDATE custom_format_conditions SET negate = 1 WHERE custom_format_name = 'Uncut Extra' AND name = 'x';\n"
+        r = g.check([tweak], {"1.touch.sql": touch, "2.other.sql": other})
+        self.assertEqual(list(r), ["1.touch.sql"])
+
     def test_cli_exit_codes(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
