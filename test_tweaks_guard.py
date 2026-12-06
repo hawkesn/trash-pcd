@@ -66,10 +66,17 @@ class T(unittest.TestCase):
         r = g.check([tweak], {"1.touch.sql": touch, "2.other.sql": other})
         self.assertEqual(list(r), ["1.touch.sql"])
 
-    def test_cli_exit_codes(self):
+    def test_tweak_name_without_a_dot_after_the_number_fails(self):
         d = Path(tempfile.mkdtemp())
         (d / "tweaks").mkdir()
         (d / "tweaks" / "1000-x.sql").write_text(TWEAK)
+        (d / "ops").mkdir()
+        self.assertEqual(g.main(["--tweaks", str(d / "tweaks"), "--ops", str(d / "ops")]), 1)
+
+    def test_cli_exit_codes(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "tweaks").mkdir()
+        (d / "tweaks" / "1000.x.sql").write_text(TWEAK)
         for name, text, code in (("touch", TOUCHING, 1), ("other", NON_TOUCHING, 0)):
             ops = d / name
             ops.mkdir()

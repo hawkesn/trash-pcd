@@ -223,7 +223,14 @@ def main(argv=None):
     ap.add_argument("--head", help="upstream ref")
     ap.add_argument("--ops", type=Path, help="directory of op .sql files (instead of --base/--head)")
     a = ap.parse_args(argv)
-    tweak_texts = [p.read_text() for p in sorted(a.tweaks.glob("*.sql"))]
+    files = sorted(a.tweaks.glob("*.sql"))
+    # Profilarr orders tweaks by /^(\d+)\./ (a dot, not a dash). Any other name gets no order and runs in
+    # directory order, so a tweak that needs an earlier one can fail the whole cache build.
+    badnames = [p.name for p in files if not re.match(r"\d+\.", p.name)]
+    if badnames:
+        print(f"BAD TWEAK NAME (must be NNNN.name.sql): {', '.join(badnames)}")
+        return 1
+    tweak_texts = [p.read_text() for p in files]
     if a.ops:
         ops = {p.name: p.read_text() for p in sorted(a.ops.glob("*.sql"))}
     elif a.base and a.head:
